@@ -31,4 +31,14 @@ class MemberPolicy
     {
         return $user->can('manage members');
     }
+
+    public function restore(User $user, Member $member): bool
+    {
+        return $user->can('manage members');
+    }
+
+    public function forceDelete(User $user, Member $member): bool
+    {
+        return $user->can('manage users');
+    }
 }

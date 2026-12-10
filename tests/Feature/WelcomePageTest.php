@@ -44,9 +44,9 @@ class WelcomePageTest extends TestCase
     public function test_only_management_roles_can_open_member_list(): void
     {
         $this->actingAs(User::factory()->create()->assignRole('Mitglied'))
-            ->get('/admin/members')->assertForbidden();
+            ->get('/admin/contacts')->assertForbidden();
 
         $this->actingAs(User::factory()->create()->assignRole('Vorstand'))
-            ->get('/admin/members')->assertOk();
+            ->get('/admin/contacts')->assertOk();
     }
 }

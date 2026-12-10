@@ -1,16 +1,16 @@
 <?php
 
-namespace App\Filament\Resources\Members\Pages;
+namespace App\Filament\Resources\MembershipContracts\Pages;
 
-use App\Filament\Resources\Members\MemberResource;
+use App\Filament\Resources\MembershipContracts\MembershipContractResource;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
 
-class EditMember extends EditRecord
+class EditMembershipContract extends EditRecord
 {
-    protected static string $resource = MemberResource::class;
+    protected static string $resource = MembershipContractResource::class;
 
     protected function getHeaderActions(): array
     {

@@ -40,6 +40,7 @@ try {
 
     Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
     Illuminate\Support\Facades\Artisan::call('db:seed', ['--class' => 'RolesAndPermissionsSeeder', '--force' => true]);
+    Illuminate\Support\Facades\Artisan::call('db:seed', ['--class' => 'MembershipTypeSeeder', '--force' => true]);
     Illuminate\Support\Facades\Artisan::call('db:seed', ['--class' => 'AdminUserSeeder', '--force' => true]);
     Illuminate\Support\Facades\Artisan::call('optimize:clear');
 } catch (Throwable $exception) {

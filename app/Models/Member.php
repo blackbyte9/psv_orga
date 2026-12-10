@@ -10,23 +10,27 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
-    'member_number', 'first_name', 'last_name', 'birth_date', 'email', 'phone',
-    'street', 'postal_code', 'city', 'membership_type_id', 'joined_at', 'left_at',
-    'wlsb_id', 'notes',
+    'membership_contract_id', 'contact_id', 'membership_type_id', 'member_number',
+    'joined_at', 'left_at', 'wlsb_id', 'notes',
 ])]
 class Member extends Model
 {
     /** @use HasFactory<MemberFactory> */
     use HasFactory, SoftDeletes;
 
+    public function contract(): BelongsTo
+    {
+        return $this->belongsTo(MembershipContract::class, 'membership_contract_id');
+    }
+
+    public function contact(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class);
+    }
+
     public function membershipType(): BelongsTo
     {
         return $this->belongsTo(MembershipType::class);
-    }
-
-    public function fullName(): string
-    {
-        return $this->first_name.' '.$this->last_name;
     }
 
     public function isActiveOn(\DateTimeInterface $date): bool
@@ -41,7 +45,6 @@ class Member extends Model
     protected function casts(): array
     {
         return [
-            'birth_date' => 'date',
             'joined_at' => 'date',
             'left_at' => 'date',
         ];

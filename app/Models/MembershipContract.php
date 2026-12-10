@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\MembershipContractFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+#[Fillable([
+    'contract_number', 'holder_id', 'is_family', 'starts_at', 'ends_at', 'account_holder',
+    'iban', 'bic', 'mandate_reference', 'mandate_signed_at', 'notes',
+])]
+class MembershipContract extends Model
+{
+    /** @use HasFactory<MembershipContractFactory> */
+    use HasFactory, SoftDeletes;
+
+    public function holder(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'holder_id');
+    }
+
+    public function members(): HasMany
+    {
+        return $this->hasMany(Member::class);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'is_family' => 'boolean',
+            'starts_at' => 'date',
+            'ends_at' => 'date',
+            'mandate_signed_at' => 'date',
+        ];
+    }
+}

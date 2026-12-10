@@ -2,10 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\Contact;
 use App\Models\Member;
+use App\Models\MembershipContract;
 use App\Models\MembershipType;
 use App\Models\User;
+use Database\Seeders\MembershipTypeSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -26,7 +30,9 @@ class MemberManagementTest extends TestCase
         $plain = User::factory()->create()->assignRole('Mitglied');
 
         $this->assertTrue($board->can('create', Member::class));
+        $this->assertTrue($board->can('viewAny', Contact::class));
         $this->assertFalse($plain->can('viewAny', Member::class));
+        $this->assertFalse($plain->can('viewAny', MembershipContract::class));
     }
 
     public function test_member_activity_respects_join_and_leave_dates(): void
@@ -39,5 +45,48 @@ class MemberManagementTest extends TestCase
         $this->assertFalse($member->isActiveOn(now()->setDate(2024, 2, 28)));
         $this->assertTrue($member->isActiveOn(now()->setDate(2025, 1, 1)));
         $this->assertFalse($member->isActiveOn(now()->setDate(2025, 7, 1)));
+    }
+
+    public function test_family_contract_links_all_members_to_the_holder(): void
+    {
+        $holder = Contact::factory()->create();
+        $contract = MembershipContract::factory()->family()->create(['holder_id' => $holder->id]);
+
+        $child = Contact::factory()->minor()->create();
+        $child->guardians()->attach($holder, ['relationship' => 'Mutter']);
+
+        Member::factory()->for($contract, 'contract')->for($holder, 'contact')->create();
+        Member::factory()->for($contract, 'contract')->for($child, 'contact')->create();
+
+        $this->assertCount(2, $contract->members);
+        $this->assertTrue($child->isMinorOn(now()));
+        $this->assertSame($holder->id, $child->memberships->first()->contract->holder_id);
+        $this->assertSame([$child->id], $holder->dependants->pluck('id')->all());
+    }
+
+    public function test_member_cannot_exist_without_contract(): void
+    {
+        $this->expectException(QueryException::class);
+
+        Member::factory()->create(['membership_contract_id' => null]);
+    }
+
+    public function test_seeder_creates_all_membership_categories(): void
+    {
+        $this->seed(MembershipTypeSeeder::class);
+        $this->seed(MembershipTypeSeeder::class);
+
+        $this->assertSame(6, MembershipType::count());
+    }
+
+    public function test_board_can_open_contact_and_contract_lists(): void
+    {
+        $board = User::factory()->create()->assignRole('Vorstand');
+        $contract = MembershipContract::factory()->create();
+
+        $this->actingAs($board)->get('/admin/contacts')->assertOk();
+        $this->actingAs($board)->get('/admin/membership-contracts')->assertOk();
+        $this->actingAs($board)->get("/admin/membership-contracts/{$contract->id}/edit")->assertOk();
+        $this->actingAs($board)->get("/admin/contacts/{$contract->holder_id}/edit")->assertOk();
     }
 }
