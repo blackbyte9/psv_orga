@@ -1,0 +1,27 @@
+name: Strato SFTP Smoke Test
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    environment: strato
+    env:
+      STRATO_SFTP_HOST: ${{ vars.STRATO_SFTP_HOST }}
+      STRATO_SFTP_PORT: ${{ vars.STRATO_SFTP_PORT }}
+      STRATO_SFTP_USER: ${{ secrets.STRATO_SFTP_USER }}
+      STRATO_SFTP_PASSWORD: ${{ secrets.STRATO_SFTP_PASSWORD }}
+      STRATO_SFTP_KNOWN_HOSTS: ${{ secrets.STRATO_SFTP_KNOWN_HOSTS }}
+    steps:
+      - name: Verbindung testen
+        run: |
+          sudo apt-get update -qq && sudo apt-get install --yes -qq lftp sshpass
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$STRATO_SFTP_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+          export SSHPASS="$STRATO_SFTP_PASSWORD"
+          echo "user length: ${#STRATO_SFTP_USER}"
+          printf 'pwd\nls\nbye\n' | sshpass -e sftp -v -P "$STRATO_SFTP_PORT" -o StrictHostKeyChecking=yes -o PreferredAuthentications=password,keyboard-interactive "$STRATO_SFTP_USER@$STRATO_SFTP_HOST" 2>&1 | grep -Ev 'debug1: (Reading|identity|Offering|Will|load)' | tail -40
