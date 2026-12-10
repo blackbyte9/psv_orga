@@ -1,0 +1,122 @@
+name: Deployment Strato
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: strato-deploy
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: intl, mbstring, pdo_sqlite
+          tools: composer:v2
+          coverage: none
+
+      - name: Abhängigkeiten installieren
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Tests ausführen
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan test
+
+  deploy:
+    name: Per SFTP auf Strato bereitstellen
+    needs: test
+    runs-on: ubuntu-latest
+    environment: strato
+    env:
+      STRATO_SFTP_HOST: ${{ vars.STRATO_SFTP_HOST }}
+      STRATO_SFTP_PORT: ${{ vars.STRATO_SFTP_PORT }}
+      STRATO_REMOTE_DIR: ${{ vars.STRATO_REMOTE_DIR }}
+      STRATO_DEPLOY_ENABLED: ${{ vars.STRATO_DEPLOY_ENABLED }}
+      STRATO_SFTP_USER: ${{ secrets.STRATO_SFTP_USER }}
+      STRATO_SFTP_PASSWORD: ${{ secrets.STRATO_SFTP_PASSWORD }}
+      STRATO_SFTP_KNOWN_HOSTS: ${{ secrets.STRATO_SFTP_KNOWN_HOSTS }}
+
+    steps:
+      - name: Deployment überspringen
+        if: env.STRATO_DEPLOY_ENABLED != 'true'
+        run: echo "Deployment übersprungen (Variable STRATO_DEPLOY_ENABLED ist nicht 'true')." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v5
+        if: env.STRATO_DEPLOY_ENABLED == 'true'
+
+      - uses: shivammathur/setup-php@v2
+        if: env.STRATO_DEPLOY_ENABLED == 'true'
+        with:
+          php-version: '8.4'
+          extensions: intl, mbstring
+          tools: composer:v2
+          coverage: none
+
+      - uses: actions/setup-node@v5
+        if: env.STRATO_DEPLOY_ENABLED == 'true'
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Produktionsartefakt bauen
+        if: env.STRATO_DEPLOY_ENABLED == 'true'
+        run: |
+          composer install --no-dev --classmap-authoritative --no-interaction --prefer-dist --no-progress
+          npm ci
+          npm run build
+
+      - name: SFTP vorbereiten
+        if: env.STRATO_DEPLOY_ENABLED == 'true'
+        run: |
+          set -euo pipefail
+          for name in STRATO_SFTP_HOST STRATO_SFTP_PORT STRATO_SFTP_USER STRATO_SFTP_PASSWORD STRATO_SFTP_KNOWN_HOSTS; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Fehlende Konfiguration: $name"
+              exit 1
+            fi
+          done
+          [[ "$STRATO_SFTP_HOST" =~ ^[A-Za-z0-9.-]+$ ]]
+          [[ "$STRATO_SFTP_PORT" =~ ^[0-9]{1,5}$ ]]
+          sudo apt-get update
+          sudo apt-get install --yes lftp
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$STRATO_SFTP_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/known_hosts"
+          printf 'Host *\n  StrictHostKeyChecking yes\n  UserKnownHostsFile ~/.ssh/known_hosts\n' > "$HOME/.ssh/config"
+          chmod 600 "$HOME/.ssh/config"
+
+      - name: Dateien hochladen
+        if: env.STRATO_DEPLOY_ENABLED == 'true'
+        run: |
+          set -euo pipefail
+          remote_dir="${STRATO_REMOTE_DIR:-/}"
+          lftp -u "$STRATO_SFTP_USER,$STRATO_SFTP_PASSWORD" -p "$STRATO_SFTP_PORT" "sftp://$STRATO_SFTP_HOST" <<EOF
+          set cmd:fail-exit true
+          set net:max-retries 2
+          set net:timeout 60
+          mirror --reverse --parallel=4 --only-newer --verbose \
+            --exclude-glob .git/ \
+            --exclude-glob .github/ \
+            --exclude-glob node_modules/ \
+            --exclude-glob tests/ \
+            --exclude-glob .env \
+            --exclude-glob .env.* \
+            --exclude-glob storage/ \
+            --exclude-glob database/*.sqlite \
+            . "$remote_dir"
+          bye
+          EOF

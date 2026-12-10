@@ -1,0 +1,25 @@
+name: Strato SFTP host key
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  scan:
+    name: Öffentlichen SFTP-Hostschlüssel abrufen
+    runs-on: ubuntu-latest
+    environment: strato
+    steps:
+      - name: Hostschlüssel und Fingerprint ausgeben
+        env:
+          STRATO_SFTP_HOST: ${{ vars.STRATO_SFTP_HOST }}
+          STRATO_SFTP_PORT: ${{ vars.STRATO_SFTP_PORT }}
+        run: |
+          set -euo pipefail
+          [[ "$STRATO_SFTP_HOST" =~ ^[A-Za-z0-9.-]+$ ]]
+          [[ "$STRATO_SFTP_PORT" =~ ^[0-9]{1,5}$ ]]
+          ssh-keyscan -T 10 -p "$STRATO_SFTP_PORT" -t ed25519,rsa "$STRATO_SFTP_HOST" > known_hosts
+          test -s known_hosts
+          cat known_hosts
+          ssh-keygen -lf known_hosts -E sha256
