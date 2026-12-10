@@ -101,8 +101,38 @@ jobs:
 
       - name: Dateien hochladen
         if: env.STRATO_DEPLOY_ENABLED == 'true'
+        env:
+          APP_KEY: ${{ secrets.APP_KEY }}
+          APP_URL: ${{ vars.APP_URL }}
+          DB_HOST: ${{ vars.DB_HOST }}
+          DB_DATABASE: ${{ secrets.DB_DATABASE }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
         run: |
           set -euo pipefail
+          for name in APP_KEY APP_URL DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Fehlende Konfiguration: $name"
+              exit 1
+            fi
+          done
+          umask 077
+          {
+            echo "APP_NAME=PSV Orga"
+            echo "APP_ENV=production"
+            echo "APP_DEBUG=false"
+            echo "APP_KEY=$APP_KEY"
+            echo "APP_URL=$APP_URL"
+            echo "DB_CONNECTION=mysql"
+            echo "DB_HOST=$DB_HOST"
+            echo "DB_PORT=3306"
+            echo "DB_DATABASE=$DB_DATABASE"
+            echo "DB_USERNAME=$DB_USERNAME"
+            printf 'DB_PASSWORD="%s"\n' "$DB_PASSWORD"
+            echo "SESSION_DRIVER=database"
+            echo "CACHE_STORE=database"
+            echo "QUEUE_CONNECTION=sync"
+          } > .env
           remote_dir="${STRATO_REMOTE_DIR:-/}"
           lftp -u "$STRATO_SFTP_USER,$STRATO_SFTP_PASSWORD" -p "$STRATO_SFTP_PORT" "sftp://$STRATO_SFTP_HOST" <<EOF
           set cmd:fail-exit true
@@ -113,7 +143,6 @@ jobs:
             --exclude-glob .github/ \
             --exclude-glob node_modules/ \
             --exclude-glob tests/ \
-            --exclude-glob .env \
             --exclude-glob .env.* \
             --exclude-glob storage/ \
             --exclude-glob database/*.sqlite \
