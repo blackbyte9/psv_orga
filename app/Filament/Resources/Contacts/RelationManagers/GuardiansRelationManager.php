@@ -27,6 +27,7 @@ class GuardiansRelationManager extends RelationManager
                 TextColumn::make('full_name')->label('Name'),
                 TextColumn::make('pivot.relationship')->label('Beziehung'),
                 IconColumn::make('pivot.is_legal_guardian')->label('Erziehungsberechtigt')->boolean(),
+                IconColumn::make('pivot.is_household')->label('Haushalt')->boolean(),
                 TextColumn::make('email')->label('E-Mail'),
                 TextColumn::make('phone')->label('Telefon'),
             ])
@@ -42,6 +43,7 @@ class GuardiansRelationManager extends RelationManager
                             'Sonstige' => 'Sonstige',
                         ]),
                         Toggle::make('is_legal_guardian')->label('Erziehungsberechtigt')->default(true),
+                        Toggle::make('is_household')->label('Kind wohnt hier (Adresse/E-Mail werden übernommen)'),
                     ]),
             ])
             ->recordActions([

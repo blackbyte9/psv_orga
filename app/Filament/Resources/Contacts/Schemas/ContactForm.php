@@ -2,10 +2,12 @@
 
 namespace App\Filament\Resources\Contacts\Schemas;
 
+use App\Models\Contact;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Schema;
 
 class ContactForm
@@ -28,15 +30,19 @@ class ContactForm
                 TextInput::make('street')->label('Straße, Hausnr.'),
                 TextInput::make('postal_code')->label('PLZ')->maxLength(10),
                 TextInput::make('city')->label('Ort'),
-                TextInput::make('weight_kg')->label('Gewicht (kg)')->numeric(),
-                TextInput::make('height_cm')->label('Größe (cm)')->numeric(),
-                TextInput::make('riding_experience')->label('Reiterfahrung'),
                 Select::make('user_id')
                     ->label('Benutzerkonto (Login)')
+                    ->helperText('Leer lassen: Das Konto wird beim Speichern automatisch angelegt.')
                     ->relationship('user', 'email')
                     ->searchable()
                     ->preload()
                     ->unique(ignoreRecord: true),
+                TextEntry::make('resolved_address')->label('Adresse (inkl. übernommen von Eltern)')
+                    ->state(fn (?Contact $record): ?string => $record?->resolvedAddress())
+                    ->visibleOn('edit'),
+                TextEntry::make('resolved_phones')->label('Telefonnummern (inkl. Eltern)')
+                    ->state(fn (?Contact $record): ?string => $record ? collect($record->resolvedPhones())->map(fn (array $p): string => $p['number'].' ('.$p['source'].')')->implode(', ') : null)
+                    ->visibleOn('edit'),
                 Textarea::make('notes')->label('Notizen')->columnSpanFull(),
             ]);
     }

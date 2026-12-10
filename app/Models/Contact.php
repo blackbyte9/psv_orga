@@ -11,15 +11,100 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+use Spatie\Permission\Models\Role;
 
 #[Fillable([
     'user_id', 'first_name', 'last_name', 'gender', 'birth_date', 'email', 'phone', 'phone_2',
-    'street', 'postal_code', 'city', 'weight_kg', 'height_cm', 'riding_experience', 'notes',
+    'street', 'postal_code', 'city', 'notes',
 ])]
 class Contact extends Model
 {
     /** @use HasFactory<ContactFactory> */
     use HasFactory, SoftDeletes;
+
+    protected static function booted(): void
+    {
+        static::created(function (self $contact): void {
+            if ($contact->user_id === null) {
+                $contact->createLoginAccount();
+            }
+        });
+    }
+
+    /** Legt automatisch ein Benutzerkonto mit Zufallspasswort an. */
+    public function createLoginAccount(): User
+    {
+        $email = $this->email;
+
+        if (blank($email) || User::where('email', $email)->exists()) {
+            $email = 'kontakt-'.$this->id.'@psv-pferde.invalid';
+        }
+
+        $user = User::create([
+            'name' => $this->full_name,
+            'email' => $email,
+            'password' => Str::random(40),
+        ]);
+
+        if (Role::where('name', 'Mitglied')->where('guard_name', 'web')->exists()) {
+            $user->assignRole('Mitglied');
+        }
+
+        $this->forceFill(['user_id' => $user->id])->saveQuietly();
+
+        return $user;
+    }
+
+    /**
+     * Verknüpfte Eltern, der Haushalt des Kindes (is_household) zuerst.
+     *
+     * @return Collection<int, Contact>
+     */
+    protected function orderedGuardians(): Collection
+    {
+        return $this->guardians->sortByDesc(fn (Contact $g): int => (int) $g->pivot->is_household)->values();
+    }
+
+    /** Eigene Adresse, sonst die des Haushalts-Elternteils, sonst die des ersten Elternteils. */
+    public function resolvedAddress(): ?string
+    {
+        foreach ([$this, ...$this->orderedGuardians()] as $contact) {
+            if (filled($contact->street) || filled($contact->city)) {
+                return trim($contact->street.', '.$contact->postal_code.' '.$contact->city, ', ');
+            }
+        }
+
+        return null;
+    }
+
+    public function resolvedEmail(): ?string
+    {
+        return $this->email ?: $this->orderedGuardians()->first(fn (Contact $g) => filled($g->email))?->email;
+    }
+
+    /**
+     * Alle Telefonnummern: eigene plus die aller verknüpften Eltern (mehrfach möglich).
+     *
+     * @return array<int, array{number: string, source: string}>
+     */
+    public function resolvedPhones(): array
+    {
+        $phones = [];
+
+        foreach ([$this, ...$this->orderedGuardians()] as $contact) {
+            $source = $contact->is($this) ? 'selbst' : ($contact->pivot->relationship ?: $contact->full_name);
+
+            foreach ([$contact->phone, $contact->phone_2] as $number) {
+                if (filled($number) && ! in_array($number, array_column($phones, 'number'), true)) {
+                    $phones[] = ['number' => $number, 'source' => $source];
+                }
+            }
+        }
+
+        return $phones;
+    }
 
     public function user(): BelongsTo
     {
@@ -30,7 +115,7 @@ class Contact extends Model
     public function guardians(): BelongsToMany
     {
         return $this->belongsToMany(self::class, 'contact_guardian', 'contact_id', 'guardian_id')
-            ->withPivot(['relationship', 'is_legal_guardian'])
+            ->withPivot(['relationship', 'is_legal_guardian', 'is_household'])
             ->withTimestamps();
     }
 
@@ -38,7 +123,7 @@ class Contact extends Model
     public function dependants(): BelongsToMany
     {
         return $this->belongsToMany(self::class, 'contact_guardian', 'guardian_id', 'contact_id')
-            ->withPivot(['relationship', 'is_legal_guardian'])
+            ->withPivot(['relationship', 'is_legal_guardian', 'is_household'])
             ->withTimestamps();
     }
 

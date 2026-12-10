@@ -64,6 +64,30 @@ class MemberManagementTest extends TestCase
         $this->assertSame([$child->id], $holder->dependants->pluck('id')->all());
     }
 
+    public function test_login_account_is_generated_automatically(): void
+    {
+        $withEmail = Contact::factory()->create(['email' => 'anna@example.org']);
+        $child = Contact::factory()->minor()->create(['email' => null]);
+
+        $this->assertSame('anna@example.org', $withEmail->user->email);
+        $this->assertTrue($withEmail->user->hasRole('Mitglied'));
+        $this->assertSame("kontakt-{$child->id}@psv-pferde.invalid", $child->user->email);
+    }
+
+    public function test_child_inherits_missing_data_from_household_guardian(): void
+    {
+        $mother = Contact::factory()->create(['street' => 'Mutterweg 1', 'postal_code' => '89073', 'city' => 'Ulm', 'phone' => '111', 'email' => 'm@example.org']);
+        $father = Contact::factory()->create(['street' => 'Vaterweg 2', 'postal_code' => '89231', 'city' => 'Neu-Ulm', 'phone' => '222', 'email' => 'v@example.org']);
+        $child = Contact::factory()->minor()->create(['street' => null, 'postal_code' => null, 'city' => null, 'email' => null, 'phone' => null]);
+        $child->guardians()->attach($mother, ['relationship' => 'Mutter']);
+        $child->guardians()->attach($father, ['relationship' => 'Vater', 'is_household' => true]);
+        $child->refresh();
+
+        $this->assertSame('Vaterweg 2, 89231 Neu-Ulm', $child->resolvedAddress());
+        $this->assertSame('v@example.org', $child->resolvedEmail());
+        $this->assertSame(['222', '111'], array_column($child->resolvedPhones(), 'number'));
+    }
+
     public function test_member_cannot_exist_without_contract(): void
     {
         $this->expectException(QueryException::class);
