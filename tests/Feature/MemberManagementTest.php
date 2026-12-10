@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\Contacts\Pages\EditContact;
+use App\Filament\Resources\Contacts\RelationManagers\MembershipsRelationManager;
 use App\Models\Contact;
 use App\Models\Member;
 use App\Models\MembershipContract;
@@ -9,8 +11,11 @@ use App\Models\MembershipType;
 use App\Models\User;
 use Database\Seeders\MembershipTypeSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Filament\Actions\CreateAction;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class MemberManagementTest extends TestCase
@@ -106,6 +111,27 @@ class MemberManagementTest extends TestCase
         $this->actingAs($admin)->get('/admin/users')->assertOk();
         $this->actingAs($staff)->get('/admin/membership-types')->assertForbidden();
         $this->actingAs($staff)->get('/admin/users')->assertForbidden();
+    }
+
+    public function test_membership_can_be_added_to_contact_by_choosing_a_contract(): void
+    {
+        $board = User::factory()->create()->assignRole('Verwaltung');
+        $contract = MembershipContract::factory()->create();
+        $contact = Contact::factory()->create();
+        $type = MembershipType::factory()->create();
+
+        $this->actingAs($board);
+
+        Livewire::test(MembershipsRelationManager::class, ['ownerRecord' => $contact, 'pageClass' => EditContact::class])
+            ->callAction(TestAction::make(CreateAction::class)->table(), [
+                'membership_contract_id' => $contract->id,
+                'membership_type_id' => $type->id,
+                'member_number' => 'M-1',
+                'joined_at' => '2026-01-01',
+            ])
+            ->assertHasNoFormErrors();
+
+        $this->assertSame($contract->id, $contact->memberships()->first()->membership_contract_id);
     }
 
     public function test_member_cannot_exist_without_contract(): void
