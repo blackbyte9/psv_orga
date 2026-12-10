@@ -118,7 +118,7 @@ jobs:
           done
           umask 077
           {
-            echo "APP_NAME=PSV Orga"
+            echo "APP_NAME=\"PSV Orga\""
             echo "APP_ENV=production"
             echo "APP_DEBUG=false"
             echo "APP_KEY=$APP_KEY"
