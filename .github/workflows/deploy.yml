@@ -104,13 +104,14 @@ jobs:
         env:
           APP_KEY: ${{ secrets.APP_KEY }}
           APP_URL: ${{ vars.APP_URL }}
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
           DB_HOST: ${{ vars.DB_HOST }}
           DB_DATABASE: ${{ secrets.DB_DATABASE }}
           DB_USERNAME: ${{ secrets.DB_USERNAME }}
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
         run: |
           set -euo pipefail
-          for name in APP_KEY APP_URL DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD; do
+          for name in DEPLOY_TOKEN APP_KEY APP_URL DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD; do
             if [ -z "${!name}" ]; then
               echo "::error::Fehlende Konfiguration: $name"
               exit 1
@@ -123,6 +124,7 @@ jobs:
             echo "APP_DEBUG=false"
             echo "APP_KEY=$APP_KEY"
             echo "APP_URL=$APP_URL"
+            echo "DEPLOY_TOKEN_HASH=$(printf '%s' "$DEPLOY_TOKEN" | sha256sum | cut -d' ' -f1)"
             echo "DB_CONNECTION=mysql"
             echo "DB_HOST=$DB_HOST"
             echo "DB_PORT=3306"
@@ -133,14 +135,11 @@ jobs:
             echo "CACHE_STORE=database"
             echo "QUEUE_CONNECTION=sync"
           } > .env
-          php artisan migrate --force
-          php artisan db:seed --class=RolesAndPermissionsSeeder --force
-          php artisan config:clear
 
           # Domain zeigt auf das Projektverzeichnis: public/ in das Wurzelverzeichnis verschieben
           cp -a public/. .
           rm -rf public
-          sed -i "s#__DIR__.'/../#__DIR__.'/#g" index.php
+          sed -i "s#__DIR__.'/../#__DIR__.'/#g" index.php deploy.php
           printf '<FilesMatch "^(\\.|artisan|composer|package|phpunit|vite)">\n  Require all denied\n</FilesMatch>\n' >> .htaccess
           for dir in app bootstrap config database resources routes vendor storage; do
             printf 'Require all denied\n' > "$dir/.htaccess"
@@ -161,3 +160,12 @@ jobs:
             . "$remote_dir"
           bye
           EOF
+
+          for attempt in 1 2 3; do
+            status=$(curl --silent --location --post301 --post302 --max-time 120 --request POST --header "X-Deploy-Token: $DEPLOY_TOKEN" --output response.json --write-out '%{http_code}' "$APP_URL/deploy.php" || true)
+            cat response.json; echo
+            if [ "$status" = 200 ]; then exit 0; fi
+            sleep 5
+          done
+          echo "::error::Migration über den Deploy-Hook fehlgeschlagen"
+          exit 1
