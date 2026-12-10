@@ -62,7 +62,7 @@ jobs:
         if: env.STRATO_DEPLOY_ENABLED == 'true'
         with:
           php-version: '8.4'
-          extensions: intl, mbstring
+          extensions: intl, mbstring, pdo_mysql
           tools: composer:v2
           coverage: none
 
@@ -133,6 +133,19 @@ jobs:
             echo "CACHE_STORE=database"
             echo "QUEUE_CONNECTION=sync"
           } > .env
+          php artisan migrate --force
+          php artisan db:seed --class=RolesAndPermissionsSeeder --force
+          php artisan config:clear
+
+          # Domain zeigt auf das Projektverzeichnis: public/ in das Wurzelverzeichnis verschieben
+          cp -a public/. .
+          rm -rf public
+          sed -i "s#__DIR__.'/../#__DIR__.'/#g" index.php
+          printf '<FilesMatch "^(\\.|artisan|composer|package|phpunit|vite)">\n  Require all denied\n</FilesMatch>\n' >> .htaccess
+          for dir in app bootstrap config database resources routes vendor storage; do
+            printf 'Require all denied\n' > "$dir/.htaccess"
+          done
+          chmod 600 .env
           remote_dir="${STRATO_REMOTE_DIR:-/}"
           lftp -u "$STRATO_SFTP_USER,$STRATO_SFTP_PASSWORD" -p "$STRATO_SFTP_PORT" "sftp://$STRATO_SFTP_HOST" <<EOF
           set cmd:fail-exit true
@@ -144,7 +157,6 @@ jobs:
             --exclude-glob node_modules/ \
             --exclude-glob tests/ \
             --exclude-glob .env.* \
-            --exclude-glob storage/ \
             --exclude-glob database/*.sqlite \
             . "$remote_dir"
           bye
