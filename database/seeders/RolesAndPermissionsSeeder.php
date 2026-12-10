@@ -13,14 +13,21 @@ class RolesAndPermissionsSeeder extends Seeder
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $permissions = ['access admin', 'manage members', 'manage users'];
+        foreach (['Mitglied' => 'Nutzer', 'Vorstand' => 'Verwaltung'] as $old => $new) {
+            if (Role::where('name', $old)->exists() && ! Role::where('name', $new)->exists()) {
+                Role::where('name', $old)->update(['name' => $new]);
+            }
+        }
+
+        $permissions = ['access admin', 'manage members', 'manage users', 'manage prices'];
 
         foreach ($permissions as $permission) {
             Permission::findOrCreate($permission, 'web');
         }
 
-        Role::findOrCreate('Mitglied', 'web');
-        Role::findOrCreate('Vorstand', 'web')->syncPermissions(['access admin', 'manage members']);
+        Role::findOrCreate('Gast', 'web')->syncPermissions([]);
+        Role::findOrCreate('Nutzer', 'web')->syncPermissions([]);
+        Role::findOrCreate('Verwaltung', 'web')->syncPermissions(['access admin', 'manage members']);
         Role::findOrCreate('Admin', 'web')->syncPermissions($permissions);
     }
 }

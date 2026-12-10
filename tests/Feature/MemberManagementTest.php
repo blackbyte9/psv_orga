@@ -26,8 +26,8 @@ class MemberManagementTest extends TestCase
 
     public function test_board_can_manage_members_but_plain_member_cannot(): void
     {
-        $board = User::factory()->create()->assignRole('Vorstand');
-        $plain = User::factory()->create()->assignRole('Mitglied');
+        $board = User::factory()->create()->assignRole('Verwaltung');
+        $plain = User::factory()->create()->assignRole('Nutzer');
 
         $this->assertTrue($board->can('create', Member::class));
         $this->assertTrue($board->can('viewAny', Contact::class));
@@ -70,7 +70,7 @@ class MemberManagementTest extends TestCase
         $child = Contact::factory()->minor()->create(['email' => null]);
 
         $this->assertSame('anna@example.org', $withEmail->user->email);
-        $this->assertTrue($withEmail->user->hasRole('Mitglied'));
+        $this->assertTrue($withEmail->user->hasRole('Nutzer'));
         $this->assertSame("kontakt-{$child->id}@psv-pferde.invalid", $child->user->email);
     }
 
@@ -85,7 +85,27 @@ class MemberManagementTest extends TestCase
 
         $this->assertSame('Vaterweg 2, 89231 Neu-Ulm', $child->resolvedAddress());
         $this->assertSame('v@example.org', $child->resolvedEmail());
+        $this->assertSame(['v@example.org', 'm@example.org'], array_column($child->resolvedEmails(), 'address'));
+        $this->assertTrue($child->resolvedEmails()[0]['is_main']);
         $this->assertSame(['222', '111'], array_column($child->resolvedPhones(), 'number'));
+    }
+
+    public function test_primary_email_choice_is_respected(): void
+    {
+        $contact = Contact::factory()->create(['email' => 'a@example.org', 'email_2' => 'b@example.org', 'primary_email' => 2]);
+
+        $this->assertSame('b@example.org', $contact->resolvedEmail());
+    }
+
+    public function test_only_admin_can_manage_prices_and_roles(): void
+    {
+        $admin = User::factory()->create()->assignRole('Admin');
+        $staff = User::factory()->create()->assignRole('Verwaltung');
+
+        $this->actingAs($admin)->get('/admin/membership-types')->assertOk();
+        $this->actingAs($admin)->get('/admin/users')->assertOk();
+        $this->actingAs($staff)->get('/admin/membership-types')->assertForbidden();
+        $this->actingAs($staff)->get('/admin/users')->assertForbidden();
     }
 
     public function test_member_cannot_exist_without_contract(): void
@@ -105,7 +125,7 @@ class MemberManagementTest extends TestCase
 
     public function test_board_can_open_contact_and_contract_lists(): void
     {
-        $board = User::factory()->create()->assignRole('Vorstand');
+        $board = User::factory()->create()->assignRole('Verwaltung');
         $contract = MembershipContract::factory()->create();
 
         $this->actingAs($board)->get('/admin/contacts')->assertOk();

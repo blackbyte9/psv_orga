@@ -25,6 +25,8 @@ class ContactForm
                 ]),
                 DatePicker::make('birth_date')->label('Geburtsdatum'),
                 TextInput::make('email')->label('E-Mail')->email(),
+                TextInput::make('email_2')->label('E-Mail 2')->email(),
+                Select::make('primary_email')->label('Haupt-E-Mail (Sammelmails)')->options([1 => 'E-Mail', 2 => 'E-Mail 2'])->default(1)->required(),
                 TextInput::make('phone')->label('Telefon 1')->tel(),
                 TextInput::make('phone_2')->label('Telefon 2')->tel(),
                 TextInput::make('street')->label('Straße, Hausnr.'),
@@ -39,6 +41,9 @@ class ContactForm
                     ->unique(ignoreRecord: true),
                 TextEntry::make('resolved_address')->label('Adresse (inkl. übernommen von Eltern)')
                     ->state(fn (?Contact $record): ?string => $record?->resolvedAddress())
+                    ->visibleOn('edit'),
+                TextEntry::make('resolved_emails')->label('E-Mail-Adressen (inkl. Eltern, Haupt-Mail fett)')
+                    ->state(fn (?Contact $record): ?string => $record ? collect($record->resolvedEmails())->map(fn (array $e): string => ($e['is_main'] ? '★ ' : '').$e['address'].' ('.$e['source'].')')->implode(', ') : null)
                     ->visibleOn('edit'),
                 TextEntry::make('resolved_phones')->label('Telefonnummern (inkl. Eltern)')
                     ->state(fn (?Contact $record): ?string => $record ? collect($record->resolvedPhones())->map(fn (array $p): string => $p['number'].' ('.$p['source'].')')->implode(', ') : null)

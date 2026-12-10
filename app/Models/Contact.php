@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
 #[Fillable([
-    'user_id', 'first_name', 'last_name', 'gender', 'birth_date', 'email', 'phone', 'phone_2',
+    'user_id', 'first_name', 'last_name', 'gender', 'birth_date', 'email', 'email_2', 'primary_email', 'phone', 'phone_2',
     'street', 'postal_code', 'city', 'notes',
 ])]
 class Contact extends Model
@@ -48,8 +48,8 @@ class Contact extends Model
             'password' => Str::random(40),
         ]);
 
-        if (Role::where('name', 'Mitglied')->where('guard_name', 'web')->exists()) {
-            $user->assignRole('Mitglied');
+        if (Role::where('name', 'Nutzer')->where('guard_name', 'web')->exists()) {
+            $user->assignRole('Nutzer');
         }
 
         $this->forceFill(['user_id' => $user->id])->saveQuietly();
@@ -79,9 +79,46 @@ class Contact extends Model
         return null;
     }
 
+    /** Eigene Haupt-E-Mail, sonst die Haupt-E-Mail des Haushalts-/ersten Elternteils (für Sammel-E-Mails). */
     public function resolvedEmail(): ?string
     {
-        return $this->email ?: $this->orderedGuardians()->first(fn (Contact $g) => filled($g->email))?->email;
+        foreach ([$this, ...$this->orderedGuardians()] as $contact) {
+            if ($address = $contact->ownMainEmail()) {
+                return $address;
+            }
+        }
+
+        return null;
+    }
+
+    public function ownMainEmail(): ?string
+    {
+        $main = $this->primary_email === 2 ? $this->email_2 : $this->email;
+
+        return filled($main) ? $main : ($this->email ?: $this->email_2);
+    }
+
+    /**
+     * Alle E-Mail-Adressen: eigene plus die der verknüpften Eltern.
+     *
+     * @return array<int, array{address: string, source: string, is_main: bool}>
+     */
+    public function resolvedEmails(): array
+    {
+        $main = $this->resolvedEmail();
+        $emails = [];
+
+        foreach ([$this, ...$this->orderedGuardians()] as $contact) {
+            $source = $contact->is($this) ? 'selbst' : ($contact->pivot->relationship ?: $contact->full_name);
+
+            foreach ([$contact->email, $contact->email_2] as $address) {
+                if (filled($address) && ! in_array($address, array_column($emails, 'address'), true)) {
+                    $emails[] = ['address' => $address, 'source' => $source, 'is_main' => $address === $main];
+                }
+            }
+        }
+
+        return $emails;
     }
 
     /**
