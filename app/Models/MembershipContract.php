@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
-    'contract_number', 'holder_id', 'is_family', 'starts_at', 'ends_at', 'account_holder',
+    'contract_number', 'holder_id', 'membership_type_id', 'is_family', 'starts_at', 'ends_at', 'account_holder',
     'iban', 'bic', 'mandate_reference', 'mandate_signed_at', 'notes',
 ])]
 class MembershipContract extends Model
@@ -22,6 +22,11 @@ class MembershipContract extends Model
     public function holder(): BelongsTo
     {
         return $this->belongsTo(Contact::class, 'holder_id');
+    }
+
+    public function membershipType(): BelongsTo
+    {
+        return $this->belongsTo(MembershipType::class);
     }
 
     public function members(): HasMany

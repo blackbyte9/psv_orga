@@ -44,6 +44,7 @@ class MembershipsRelationManager extends RelationManager
                             ->default(fn (): int => $this->getOwnerRecord()->id)
                             ->required(),
                         Toggle::make('is_family')->label('Familienmitgliedschaft'),
+                        Select::make('membership_type_id')->label('Vertragsart')->relationship('membershipType', 'name'),
                         DatePicker::make('starts_at')->label('Vertragsbeginn')->required()->default(now()),
                     ]),
                 Select::make('membership_type_id')->label('Mitgliedsart')->relationship('membershipType', 'name')->required(),

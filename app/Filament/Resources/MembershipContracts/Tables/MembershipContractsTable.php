@@ -21,6 +21,7 @@ class MembershipContractsTable
                 TextColumn::make('contract_number')->label('Vertrag')->searchable()->sortable(),
                 TextColumn::make('holder.full_name')->label('Vertragsinhaber'),
                 IconColumn::make('is_family')->label('Familie')->boolean(),
+                TextColumn::make('membershipType.name')->label('Vertragsart'),
                 TextColumn::make('members_count')->label('Mitglieder')->counts('members'),
                 TextColumn::make('starts_at')->label('Beginn')->date('d.m.Y')->sortable(),
                 TextColumn::make('ends_at')->label('Ende')->date('d.m.Y')->toggleable(),

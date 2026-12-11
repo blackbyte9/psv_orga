@@ -42,6 +42,7 @@ class MembersRelationManager extends RelationManager
                 Select::make('membership_type_id')
                     ->label('Mitgliedsart')
                     ->relationship('membershipType', 'name')
+                    ->default(fn () => $this->getOwnerRecord()->membership_type_id)
                     ->required(),
                 TextInput::make('member_number')->label('Mitgliedsnummer')->required()->unique(ignoreRecord: true),
                 DatePicker::make('joined_at')->label('Eintritt')->required(),

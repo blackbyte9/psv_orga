@@ -134,6 +134,14 @@ class MemberManagementTest extends TestCase
         $this->assertSame($contract->id, $contact->memberships()->first()->membership_contract_id);
     }
 
+    public function test_contract_has_selectable_membership_type(): void
+    {
+        $type = MembershipType::factory()->create();
+        $contract = MembershipContract::factory()->create(['membership_type_id' => $type->id]);
+
+        $this->assertTrue($contract->membershipType->is($type));
+    }
+
     public function test_member_cannot_exist_without_contract(): void
     {
         $this->expectException(QueryException::class);

@@ -23,6 +23,7 @@ class MembershipContractForm
                     ->searchable(['first_name', 'last_name', 'email'])
                     ->preload()
                     ->required(),
+                Select::make('membership_type_id')->label('Vertragsart (Mitgliedsart / Beitrag)')->relationship('membershipType', 'name', fn ($query) => $query->where('is_active', true))->searchable()->preload(),
                 Toggle::make('is_family')->label('Familienmitgliedschaft'),
                 DatePicker::make('starts_at')->label('Vertragsbeginn')->required(),
                 DatePicker::make('ends_at')->label('Vertragsende'),
