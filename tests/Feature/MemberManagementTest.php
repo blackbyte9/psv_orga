@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\Contacts\Pages\EditContact;
+use App\Filament\Resources\Contacts\RelationManagers\GuardiansRelationManager;
 use App\Filament\Resources\Contacts\RelationManagers\MembershipsRelationManager;
 use App\Models\Contact;
 use App\Models\Member;
@@ -11,6 +12,7 @@ use App\Models\MembershipType;
 use App\Models\User;
 use Database\Seeders\MembershipTypeSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Filament\Actions\AttachAction;
 use Filament\Actions\CreateAction;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Database\QueryException;
@@ -140,6 +142,25 @@ class MemberManagementTest extends TestCase
         $contract = MembershipContract::factory()->create(['membership_type_id' => $type->id]);
 
         $this->assertTrue($contract->membershipType->is($type));
+    }
+
+    public function test_guardian_can_be_attached_to_contact(): void
+    {
+        $board = User::factory()->create()->assignRole('Verwaltung');
+        $child = Contact::factory()->minor()->create();
+        $parent = Contact::factory()->create(['first_name' => 'Erika', 'last_name' => 'Muster']);
+
+        $this->actingAs($board);
+
+        Livewire::test(GuardiansRelationManager::class, ['ownerRecord' => $child, 'pageClass' => EditContact::class])
+            ->callAction(TestAction::make(AttachAction::class)->table(), [
+                'recordId' => $parent->id,
+                'relationship' => 'Mutter',
+                'is_legal_guardian' => true,
+            ])
+            ->assertHasNoFormErrors();
+
+        $this->assertTrue($child->guardians()->whereKey($parent->id)->exists());
     }
 
     public function test_member_cannot_exist_without_contract(): void

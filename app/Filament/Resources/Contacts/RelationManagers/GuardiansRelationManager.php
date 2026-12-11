@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Contacts\RelationManagers;
 
+use App\Models\Contact;
 use Filament\Actions\AttachAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DetachAction;
@@ -17,12 +18,14 @@ class GuardiansRelationManager extends RelationManager
 {
     protected static string $relationship = 'guardians';
 
+    protected static ?string $inverseRelationship = 'dependants';
+
     protected static ?string $title = 'Eltern / Erziehungsberechtigte';
 
     public function table(Table $table): Table
     {
         return $table
-            ->recordTitleAttribute('full_name')
+            ->recordTitle(fn (Contact $record): string => $record->full_name)
             ->columns([
                 TextColumn::make('full_name')->label('Name'),
                 TextColumn::make('pivot.relationship')->label('Beziehung'),
