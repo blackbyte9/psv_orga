@@ -1,3 +1,12 @@
+# Repository workflow
+
+- Develop every feature and change in a separate working branch, never directly on `main`.
+- Integrate changes into `main` exclusively through pull requests. `main` remains the live deployment source.
+- Do not merge, deploy, bypass branch protection, force-push to `main`, or delete `main` as part of implementation work.
+- GitHub protection requires pull requests, applies to administrators, and disallows force-pushes and deletion. Do not weaken existing rules. Required reviews and CI checks are separate follow-up work.
+- Use only synthetic data for local development. Never run demo setup or destructive migrations against production data.
+- Laravel Boost is installed as a development dependency. Follow the application-specific Laravel guidelines in `CLAUDE.md` as well as these repository rules.
+
 <laravel-boost-guidelines>
 # Laravel Application
 

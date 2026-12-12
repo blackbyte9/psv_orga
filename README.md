@@ -1,58 +1,132 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# PSV Orga
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Laravel-/Filament-Anwendung zur Mitgliederverwaltung.
 
-## About Laravel
+## Branch-first-Workflow
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
-
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+Alle Features und Änderungen werden in separaten Arbeitsbranches entwickelt.
+Keine direkten Implementierungscommits auf `main`: Die Integration erfolgt
+ausschließlich über Pull Requests. `main` bleibt die Quelle für das Live-Deployment.
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git switch main
+git pull --ff-only
+git switch -c feature/meine-aenderung
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+In einer bereits isolierten Copilot-Arbeitsumgebung den vorhandenen Arbeitsbranch
+verwenden. Änderungen dort entwickeln und testen; einen PR erst auf ausdrücklichen
+Auftrag eröffnen. Merge und Deployment sind keine Bestandteile des lokalen Setups.
 
-## Contributing
+GitHub schützt `main` mit PR-Pflicht, auch für Administratoren, und verbietet
+Force-Pushes sowie Branchlöschung. Zusätzliche Review-Anforderungen und konkrete
+CI-Pflichtprüfungen werden separat ergänzt; bestehende Regeln nicht abschwächen.
+Die Laravel- und Agent-Anweisungen stehen in `AGENTS.md` und `CLAUDE.md`.
+Auch bei manueller Workflow-Auslösung darf nur `main` deployed werden; der
+Deployment-Job überspringt andere Branches.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Voraussetzungen
 
-## Code of Conduct
+| Werkzeug | Zielversion / Hinweise |
+| --- | --- |
+| PHP | **8.4.x**, wie im bestehenden Deployment-Workflow; die Composer-Lockdatei setzt PHP >= 8.4 voraus |
+| Composer | **2.x** |
+| Node.js | **22.x ab 22.12**, wie im Deployment-Workflow; Vite 8 benötigt mindestens 22.12 in dieser Linie |
+| npm | Mit Node.js installiert; `package-lock.json` verwenden |
+| SQLite | Über PHP `pdo_sqlite` und `sqlite3`; kein separater DB-Server |
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+PHP-Erweiterungen: `bcmath`, `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `hash`,
+`iconv`, `intl`, `mbstring`, `openssl`, `PDO`, `pdo_sqlite`, `session`, `SimpleXML`,
+`sqlite3`, `tokenizer`, `xml`, `xmlreader`, `xmlwriter`, `zip`, `zlib`.
+Die genaue Plattformkompatibilität prüft `composer check-platform-reqs`.
 
-## Security Vulnerabilities
+```bash
+php -v
+php -m
+composer -V
+node --version
+npm --version
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Der bestehende GitHub-Workflow nutzt PHP 8.4 und Node 22 für Tests bzw. Release-Build.
+Die PHP-Version auf Strato muss vor einem Deployment separat bestätigt werden;
+die Workflow-Konfiguration ist kein Nachweis der tatsächlich aktiven Hosting-Version.
+Für lokale Entwicklung sind weder Strato-Zugang noch produktive Daten nötig.
 
-## License
+## Lokales Setup
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Im Arbeitsbranch ausführen, mit einer neuen, unveränderten lokalen `.env`:
+
+```bash
+composer setup
+```
+
+Das installiert die PHP-Abhängigkeiten aus `composer.lock`, kopiert `.env.example`
+nur bei fehlender `.env`, erstellt bei Bedarf den Anwendungsschlüssel und die
+lokale SQLite-Datei `database/demo.sqlite`, migriert sie, richtet Demo-Daten ein
+und baut die Assets mit `npm ci --ignore-scripts` und `npm run build`.
+Das Setup überschreibt keine bestehende `.env` und keinen vorhandenen `APP_KEY`.
+
+Unter Windows PowerShell bei gesperrtem `npm.ps1` für direkte npm-Aufrufe
+`npm.cmd` verwenden. Composer führt seine npm-Skripte über die Windows-Shell aus.
+
+Die lokale Konfiguration muss `APP_ENV=local`, `DB_CONNECTION=sqlite` und
+`DB_DATABASE=database/demo.sqlite` verwenden. `DB_URL` darf nicht gesetzt sein.
+Vorhandene Konfigurationscaches vorher mit `php artisan config:clear` entfernen.
+Keine produktive `.env`, Datenbankkopie oder Zugangsdaten verwenden.
+
+## Wiederholbares Demo-Setup
+
+```bash
+php artisan demo:setup
+```
+
+Nur für die eigene lokale Demo-Datei erlaubt. Vor Migrationen und vor dem Seeding
+werden Environment, tatsächliche Verbindung, Dateipfad und vorhandene Daten
+geprüft. Andere Datenbanken, SQLite-Dateien außerhalb dieses Pfads, DB-URLs und
+nicht zum Demo-Datensatz gehörende Mitgliederdaten werden abgewiesen.
+Es gibt kein `migrate:fresh`, kein Löschen bestehender Datensätze und keinen
+Production-Override.
+
+Der Datensatz enthält die Rollen Admin/Verwaltung/Nutzer/Gast, alle sechs
+Mitgliedsarten, einen Admin sowie eine Einzelmitgliedschaft und einen
+Familienvertrag mit erwachsenem Mitglied, Kind und Haushalts-/Erziehungsberechtigung.
+Alle Kontakte sind ausdrücklich synthetisch und verwenden `.invalid`-Adressen.
+Kontakt-Benutzerkonten entstehen über das bestehende Modellverhalten.
+
+Der Befehl gibt die Admin-E-Mail und ein **neu generiertes Passwort** aus.
+Bei Wiederholung bleiben Datensätze eindeutig; nur das Demo-Admin-Passwort wird
+erneuert. Das Passwort ausschließlich lokal verwahren. Es steht weder im
+Repository noch in `.env.example`; `.env` und SQLite-Dateien sind Git-ignoriert.
+Die produktiven Seeder und das Deployment werden nicht aufgerufen.
+
+## Start und Admin-Anmeldung
+
+Nach dem Asset-Build:
+
+```bash
+php artisan serve --host=127.0.0.1 --port=8000
+```
+
+`http://127.0.0.1:8000/admin/login` öffnen und mit den zuletzt ausgegebenen
+Demo-Admin-Zugangsdaten anmelden. Unter `/admin` stehen Kontakte, Verträge,
+Mitgliedsarten und Benutzerverwaltung bereit. Zum Arbeiten mit automatischer
+Asset-Aktualisierung in einem zweiten Terminal `npm run dev` starten.
+Der lokale Mailer schreibt nur ins Log; keine echten Empfänger konfigurieren.
+
+## Tests
+
+```bash
+composer test
+composer check-platform-reqs
+```
+
+Die fachlichen Tests verwenden SQLite im Arbeitsspeicher. Die Setup-Tests
+verwenden eigene temporäre SQLite-Dateien und prüfen frische Installation,
+Wiederholbarkeit, Admin-Zugang und die Ablehnung unsicherer Ziele.
+Sie berühren weder die lokale Demo-Datei noch Produktionsdaten.
+Das gezielte Setup-Testkommando lautet `php artisan test --filter=LocalDemoSetupTest`.
+
+Vor einem PR PHP-Formatierung mit `php vendor/bin/pint --dirty` prüfen bzw. anwenden
+und die Assets mit `npm run build` bauen. Issue #1 bleibt bis zur Integration offen;
+ein lokal fertiggestellter Branch ist noch keine Änderung am Live-System.
