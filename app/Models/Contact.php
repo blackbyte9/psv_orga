@@ -12,7 +12,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
 
 #[Fillable([
@@ -162,6 +164,49 @@ class Contact extends Model
         return $this->belongsToMany(self::class, 'contact_guardian', 'guardian_id', 'contact_id')
             ->withPivot(['relationship', 'is_legal_guardian', 'is_household'])
             ->withTimestamps();
+    }
+
+    public function partners(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'contact_partner', 'contact_id', 'partner_id')
+            ->withTimestamps();
+    }
+
+    public function linkPartner(self $partner): void
+    {
+        if ($this->is($partner) || ! $this->exists || ! $partner->exists || $this->trashed() || $partner->trashed()) {
+            throw ValidationException::withMessages(['partner_id' => 'Bitte einen anderen bestehenden Kontakt auswählen.']);
+        }
+
+        if ($this->birth_date === null || $partner->birth_date === null || $this->isMinorOn(today()) || $partner->isMinorOn(today())) {
+            throw ValidationException::withMessages(['partner_id' => 'Beide Kontakte müssen volljährig sein und ein Geburtsdatum haben.']);
+        }
+
+        DB::transaction(function () use ($partner): void {
+            $first = $this->id < $partner->id ? $this : $partner;
+            $second = $this->id < $partner->id ? $partner : $this;
+
+            if ($first->partners()->whereKey($second->id)->exists()) {
+                throw ValidationException::withMessages(['partner_id' => 'Diese Partnerbeziehung besteht bereits.']);
+            }
+
+            $first->partners()->attach($second);
+            $second->partners()->attach($first);
+        });
+
+        $this->unsetRelation('partners');
+        $partner->unsetRelation('partners');
+    }
+
+    public function unlinkPartner(self $partner): void
+    {
+        DB::transaction(function () use ($partner): void {
+            $this->partners()->detach($partner);
+            $partner->partners()->detach($this);
+        });
+
+        $this->unsetRelation('partners');
+        $partner->unsetRelation('partners');
     }
 
     public function memberships(): HasMany
