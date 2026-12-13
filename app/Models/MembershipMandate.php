@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\MandateStatus;
 use Database\Factories\MembershipMandateFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -25,15 +26,6 @@ class MembershipMandate extends Model
     protected static function booted(): void
     {
         static::saving(function (self $mandate): void {
-            if ($mandate->exists && $mandate->getOriginal('verified_at') !== null
-                && $mandate->isDirty(['membership_contract_id', 'account_holder', 'iban', 'bic', 'mandate_reference', 'signed_at', 'evidence_reference', 'verified_by', 'verified_at'])) {
-                throw ValidationException::withMessages(['mandate' => 'Geprüfte Nachweise bleiben unverändert. Für Änderungen ein neues Mandat erfassen.']);
-            }
-
-            if ($mandate->getOriginal('status') === MandateStatus::Revoked && $mandate->isDirty(['status', 'revoked_at'])) {
-                throw ValidationException::withMessages(['mandate' => 'Ein Widerruf kann nicht rückgängig gemacht werden. Bitte ein neues Mandat erfassen.']);
-            }
-
             if ($mandate->status === MandateStatus::Active && ! $mandate->hasCompleteEvidence()) {
                 throw ValidationException::withMessages(['mandate' => 'Kontoinhaber, IBAN, Mandatsreferenz, gültiges Unterzeichnungsdatum, Belegverweis und Prüfung sind für die Freigabe erforderlich.']);
             }
@@ -49,10 +41,36 @@ class MembershipMandate extends Model
             }
         });
 
-        static::deleting(function (self $mandate): void {
-            if ($mandate->status !== MandateStatus::Draft) {
+    }
+
+    protected function performDeleteOnModel(): void
+    {
+        $this->getConnection()->transaction(function (): void {
+            $stored = self::query()->lockForUpdate()->findOrFail($this->id);
+
+            if ($stored->status !== MandateStatus::Draft) {
                 throw ValidationException::withMessages(['mandate' => 'Geprüfte oder widerrufene Nachweise dürfen nicht gelöscht werden.']);
             }
+
+            parent::performDeleteOnModel();
+        });
+    }
+
+    protected function performUpdate(Builder $query): bool
+    {
+        return $this->getConnection()->transaction(function () use ($query): bool {
+            $stored = self::query()->lockForUpdate()->findOrFail($this->id);
+
+            if ($stored->verified_at !== null
+                && $this->isDirty(['membership_contract_id', 'account_holder', 'iban', 'bic', 'mandate_reference', 'signed_at', 'evidence_reference', 'verified_by', 'verified_at'])) {
+                throw ValidationException::withMessages(['mandate' => 'Geprüfte Nachweise bleiben unverändert. Für Änderungen ein neues Mandat erfassen.']);
+            }
+
+            if ($stored->status === MandateStatus::Revoked && $this->isDirty(['status', 'revoked_at'])) {
+                throw ValidationException::withMessages(['mandate' => 'Ein Widerruf kann nicht rückgängig gemacht werden. Bitte ein neues Mandat erfassen.']);
+            }
+
+            return parent::performUpdate($query);
         });
     }
 

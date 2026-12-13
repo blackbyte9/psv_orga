@@ -169,6 +169,36 @@ class MembershipMandatesTest extends TestCase
         $this->assertDatabaseCount('membership_mandates', 2);
     }
 
+    public function test_stale_draft_cannot_change_bank_data_after_verification(): void
+    {
+        $mandate = MembershipMandate::factory()->create();
+        $staleDraft = $mandate->fresh();
+        $mandate->activate($this->board);
+        $this->expectException(ValidationException::class);
+
+        try {
+            $staleDraft->update(['iban' => 'DE00000000000000000001']);
+        } finally {
+            $this->assertSame('DE00000000000000000000', $mandate->fresh()->iban);
+            $this->assertSame(MandateStatus::Active, $mandate->fresh()->status);
+        }
+    }
+
+    public function test_stale_draft_cannot_delete_evidence_after_verification(): void
+    {
+        $mandate = MembershipMandate::factory()->create();
+        $staleDraft = $mandate->fresh();
+        $mandate->activate($this->board);
+        $this->expectException(ValidationException::class);
+
+        try {
+            $staleDraft->delete();
+        } finally {
+            $this->assertModelExists($mandate);
+            $this->assertSame(MandateStatus::Active, $mandate->fresh()->status);
+        }
+    }
+
     #[TestWith(['2025-12-31'])]
     #[TestWith(['2026-12-14'])]
     public function test_invalid_revocation_dates_preserve_active_evidence(string $date): void
