@@ -38,6 +38,7 @@ jobs:
 
   deploy:
     name: Per SFTP auf Strato bereitstellen
+    if: github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
     environment: strato
