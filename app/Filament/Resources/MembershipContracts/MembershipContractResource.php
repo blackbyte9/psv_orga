@@ -5,6 +5,7 @@ namespace App\Filament\Resources\MembershipContracts;
 use App\Filament\Resources\MembershipContracts\Pages\CreateMembershipContract;
 use App\Filament\Resources\MembershipContracts\Pages\EditMembershipContract;
 use App\Filament\Resources\MembershipContracts\Pages\ListMembershipContracts;
+use App\Filament\Resources\MembershipContracts\RelationManagers\MandatesRelationManager;
 use App\Filament\Resources\MembershipContracts\RelationManagers\MembersRelationManager;
 use App\Filament\Resources\MembershipContracts\Schemas\MembershipContractForm;
 use App\Filament\Resources\MembershipContracts\Tables\MembershipContractsTable;
@@ -41,6 +42,7 @@ class MembershipContractResource extends Resource
     {
         return [
             MembersRelationManager::class,
+            MandatesRelationManager::class,
         ];
     }
 

@@ -2,11 +2,15 @@
 
 namespace App\Filament\Resources\MembershipContracts\Schemas;
 
+use App\Enums\PaymentMethod;
+use App\Models\MembershipContract;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
 class MembershipContractForm
@@ -27,11 +31,24 @@ class MembershipContractForm
                 Toggle::make('is_family')->label('Familienmitgliedschaft'),
                 DatePicker::make('starts_at')->label('Vertragsbeginn')->required(),
                 DatePicker::make('ends_at')->label('Vertragsende'),
-                TextInput::make('account_holder')->label('Kontoinhaber'),
-                TextInput::make('iban')->label('IBAN')->maxLength(34),
-                TextInput::make('bic')->label('BIC')->maxLength(11),
-                TextInput::make('mandate_reference')->label('SEPA-Mandatsreferenz'),
-                DatePicker::make('mandate_signed_at')->label('SEPA-Mandat unterschrieben am'),
+                Select::make('payment_method')->label('Zahlungsart')->options(PaymentMethod::options())
+                    ->placeholder('Nicht festgelegt')->helperText('Lastschrift allein ist keine Freigabe. Bankdaten und Papiernachweis nach dem Speichern im Mandatsbereich erfassen.'),
+                TextEntry::make('direct_debit_status')->label('Lastschriftfreigabe für diesen Vertrag')
+                    ->state(fn (?MembershipContract $record): string => $record?->isDirectDebitAuthorized()
+                        ? 'Geprüfter aktiver Nachweis vorhanden (keine Zahlungsabwicklung)'
+                        : 'Nicht freigegeben / Zahlungsart nicht Lastschrift')
+                    ->visibleOn('edit'),
+                Section::make('Bisherige Bank-/Mandatsangaben (keine Freigabe)')
+                    ->description('Altangaben bleiben erhalten. Ohne externen Beleg und ausdrückliche Prüfung entsteht kein aktiver Mandatsnachweis. Neue Bankdaten ausschließlich im Mandatsbereich erfassen.')
+                    ->visible(fn (?MembershipContract $record): bool => $record !== null
+                        && collect([$record->account_holder, $record->iban, $record->bic, $record->mandate_reference, $record->mandate_signed_at])->contains(fn ($value): bool => filled($value)))
+                    ->schema([
+                        TextInput::make('account_holder')->label('Kontoinhaber (Altangabe)')->disabled()->dehydrated(false),
+                        TextInput::make('iban')->label('IBAN (Altangabe)')->disabled()->dehydrated(false),
+                        TextInput::make('bic')->label('BIC (Altangabe)')->disabled()->dehydrated(false),
+                        TextInput::make('mandate_reference')->label('Mandatsreferenz (Altangabe)')->disabled()->dehydrated(false),
+                        DatePicker::make('mandate_signed_at')->label('Unterschrieben am (Altangabe)')->disabled()->dehydrated(false),
+                    ]),
                 Textarea::make('notes')->label('Notizen')->columnSpanFull(),
             ]);
     }
