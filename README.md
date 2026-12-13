@@ -18,6 +18,11 @@ In einer bereits isolierten Copilot-Arbeitsumgebung den vorhandenen Arbeitsbranc
 verwenden. Änderungen dort entwickeln und testen; einen PR erst auf ausdrücklichen
 Auftrag eröffnen. Merge und Deployment sind keine Bestandteile des lokalen Setups.
 
+Der Nutzer reviewt und mergt Pull Requests selbst. Agenten dürfen Pull Requests
+nicht mergen. Dies ist eine verbindliche Workflow-Regel, keine zusätzliche
+technische Required-Approval-Regel: Der PR-Autor kann seinen eigenen PR auf
+GitHub nicht formal genehmigen. Der bestehende `main`-Schutz bleibt unverändert.
+
 GitHub schützt `main` mit PR-Pflicht, auch für Administratoren, und verbietet
 Force-Pushes sowie Branchlöschung. Zusätzliche Review-Anforderungen und konkrete
 CI-Pflichtprüfungen werden separat ergänzt; bestehende Regeln nicht abschwächen.

@@ -2,7 +2,8 @@
 
 - Follow the branch-first and local-data safety rules in `AGENTS.md`.
 - All implementation changes belong in separate working branches; integration into `main` is exclusively by pull request.
-- `main` is the live deployment source. Do not merge or deploy without an explicit request.
+- The user reviews and merges pull requests personally. Agents must not merge pull requests.
+- `main` is the live deployment source. Do not deploy without an explicit request.
 
 <laravel-boost-guidelines>
 === foundation rules ===
