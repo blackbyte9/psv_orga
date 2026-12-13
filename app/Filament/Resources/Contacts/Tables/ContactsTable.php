@@ -8,6 +8,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -31,7 +32,7 @@ class ContactsTable
                 TextColumn::make('last_name')->label('Nachname')->searchable()->sortable(),
                 TextColumn::make('first_name')->label('Vorname')->searchable()->sortable(),
                 TextColumn::make('birth_date')->label('Geburtsdatum')->date('d.m.Y')->sortable(),
-                TextColumn::make('email')->label('E-Mail')->searchable(),
+                TextColumn::make('email')->label('E-Mail')->searchable()->toggleable(),
                 TextColumn::make('city')->label('Ort')->toggleable(),
                 TextColumn::make('user.email')->label('Login')->toggleable(),
                 IconColumn::make('has_contract')->label('Mit Vertrag')->boolean()
@@ -64,13 +65,23 @@ class ContactsTable
                     ->multiple()->searchable()->preload(),
                 Filter::make('age')->label('Alter')
                     ->schema([
-                        TextInput::make('years')->label('Alter in vollen Jahren größer als')
-                            ->integer()->minValue(0),
+                        Select::make('operator')->label('Altersvergleich')
+                            ->options(['>' => 'Größer als (>)', '<' => 'Kleiner als (<)'])->default('>')->requiredWith('years'),
+                        TextInput::make('years')->label('Alter in vollen Jahren')
+                            ->integer()->minValue(0)->maxValue(today()->year - 1),
                     ])
-                    ->query(fn (Builder $query, array $data) => $query
-                        ->when(filled($data['years'] ?? null), fn (Builder $query) => $query
-                            ->whereDate('birth_date', '<=', today()->subYearsNoOverflow(((int) $data['years']) + 1))))
-                    ->indicateUsing(fn (array $data): ?string => filled($data['years'] ?? null) ? 'Alter (volle Jahre) > '.$data['years'] : null),
+                    ->query(function (Builder $query, array $data): Builder {
+                        if (blank($data['years'] ?? null)) {
+                            return $query;
+                        }
+
+                        return ($data['operator'] ?? '>') === '<'
+                            ? $query->whereDate('birth_date', '>', today()->subYearsNoOverflow((int) $data['years']))
+                                ->whereDate('birth_date', '<=', today())
+                            : $query->whereDate('birth_date', '<=', today()->subYearsNoOverflow(((int) $data['years']) + 1));
+                    })
+                    ->indicateUsing(fn (array $data): ?string => filled($data['years'] ?? null)
+                        ? 'Alter (volle Jahre) '.($data['operator'] ?? '>').' '.$data['years'] : null),
             ])
             ->recordActions([
                 EditAction::make(),
