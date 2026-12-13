@@ -6,12 +6,14 @@ enum PaymentMethod: string
 {
     case DirectDebit = 'direct_debit';
     case BankTransfer = 'bank_transfer';
+    case Cash = 'cash';
 
     public function label(): string
     {
         return match ($this) {
             self::DirectDebit => 'Lastschrift',
             self::BankTransfer => 'Überweisung',
+            self::Cash => 'Bar',
         };
     }
 

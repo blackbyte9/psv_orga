@@ -32,7 +32,7 @@ class MembershipContractForm
                 DatePicker::make('starts_at')->label('Vertragsbeginn')->required(),
                 DatePicker::make('ends_at')->label('Vertragsende'),
                 Select::make('payment_method')->label('Zahlungsart')->options(PaymentMethod::options())
-                    ->placeholder('Nicht festgelegt')->helperText('Lastschrift allein ist keine Freigabe. Bankdaten und Papiernachweis nach dem Speichern im Mandatsbereich erfassen.'),
+                    ->placeholder('Nicht festgelegt')->helperText('Nur für Lastschrift: Bankdaten und Papiernachweis nach dem Speichern im Mandatsbereich erfassen; die Zahlungsart allein ist keine Freigabe. Bar und Überweisung benötigen kein Lastschriftmandat.'),
                 TextEntry::make('direct_debit_status')->label('Lastschriftfreigabe für diesen Vertrag')
                     ->state(fn (?MembershipContract $record): string => $record?->isDirectDebitAuthorized()
                         ? 'Geprüfter aktiver Nachweis vorhanden (keine Zahlungsabwicklung)'

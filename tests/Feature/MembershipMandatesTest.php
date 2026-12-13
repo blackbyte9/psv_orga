@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Enums\MandateStatus;
 use App\Enums\PaymentMethod;
+use App\Filament\Resources\MembershipContracts\Pages\CreateMembershipContract;
 use App\Filament\Resources\MembershipContracts\Pages\EditMembershipContract;
+use App\Filament\Resources\MembershipContracts\Pages\ListMembershipContracts;
 use App\Filament\Resources\MembershipContracts\RelationManagers\MandatesRelationManager;
 use App\Models\Contact;
 use App\Models\MembershipContract;
@@ -97,6 +99,51 @@ class MembershipMandatesTest extends TestCase
         $this->assertFalse($contract->fresh()->isDirectDebitAuthorized());
         $this->assertSame('2026-12-12', $mandate->fresh()->revoked_at->toDateString());
         $this->assertNotNull($mandate->fresh()->verified_at);
+    }
+
+    public function test_cash_can_be_selected_saved_and_displayed_without_a_mandate(): void
+    {
+        $holder = Contact::factory()->create();
+
+        Livewire::test(CreateMembershipContract::class)
+            ->fillForm([
+                'contract_number' => 'TEST-CASH',
+                'holder_id' => $holder->id,
+                'starts_at' => '2026-01-01',
+                'payment_method' => 'cash',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $contract = MembershipContract::where('contract_number', 'TEST-CASH')->sole();
+        $this->assertSame(PaymentMethod::Cash, $contract->payment_method);
+        $this->assertFalse($contract->isDirectDebitAuthorized());
+        $this->assertDatabaseCount('membership_mandates', 0);
+
+        Livewire::test(EditMembershipContract::class, ['record' => $contract->id])
+            ->assertFormSet(['payment_method' => 'cash']);
+        Livewire::test(ListMembershipContracts::class)
+            ->assertCanSeeTableRecords([$contract])
+            ->assertSee('Bar');
+    }
+
+    public function test_switching_to_cash_disables_debit_without_deleting_existing_mandate_evidence(): void
+    {
+        $contract = MembershipContract::factory()->create(['payment_method' => PaymentMethod::DirectDebit]);
+        $mandate = MembershipMandate::factory()->for($contract, 'contract')->create();
+        $mandate->activate($this->board);
+        $before = $mandate->fresh()->getAttributes();
+        $this->assertTrue($contract->fresh()->isDirectDebitAuthorized());
+
+        Livewire::test(EditMembershipContract::class, ['record' => $contract->id])
+            ->fillForm(['payment_method' => 'cash'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(PaymentMethod::Cash, $contract->fresh()->payment_method);
+        $this->assertFalse($contract->fresh()->isDirectDebitAuthorized());
+        $this->assertSame($before, $mandate->fresh()->getAttributes());
+        $this->assertDatabaseCount('membership_mandates', 1);
     }
 
     #[TestWith(['account_holder'])]
