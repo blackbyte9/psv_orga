@@ -2,13 +2,35 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        Schema::dropIfExists('members');
+        if (! Schema::hasTable('members')
+            || ! Schema::hasColumns('members', ['first_name', 'last_name', 'member_number', 'membership_type_id'])
+            || Schema::hasColumn('membership_types', 'category')
+            || Schema::hasTable('contacts')
+            || Schema::hasTable('contact_guardian')
+            || Schema::hasTable('membership_contracts')) {
+            throw new RuntimeException(
+                'Member restructuring stopped: unexpected or partially migrated schema. '
+                .'No schema changes were made by this migration. See README: Sichere Mitglieder-Umstrukturierung.'
+            );
+        }
+
+        if (DB::table('members')->exists()) {
+            throw new RuntimeException(
+                'Member restructuring stopped: legacy members exist (including soft-deleted records). '
+                .'No schema changes were made by this migration. Back up the database and explicitly resolve '
+                .'contact, contract holder, family and membership type mappings before importing. '
+                .'See README: Sichere Mitglieder-Umstrukturierung.'
+            );
+        }
+
+        Schema::drop('members');
 
         Schema::table('membership_types', function (Blueprint $table) {
             $table->string('category')->default('active_adult')->after('name');
@@ -81,13 +103,9 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('members');
-        Schema::dropIfExists('membership_contracts');
-        Schema::dropIfExists('contact_guardian');
-        Schema::dropIfExists('contacts');
-
-        Schema::table('membership_types', function (Blueprint $table) {
-            $table->dropColumn('category');
-        });
+        throw new RuntimeException(
+            'Member restructuring cannot be safely reversed. Restore a verified pre-upgrade backup '
+            .'with its matching application version. See README: Sichere Mitglieder-Umstrukturierung.'
+        );
     }
 };
