@@ -132,6 +132,52 @@ Wiederholbarkeit, Admin-Zugang und die Ablehnung unsicherer Ziele.
 Sie berühren weder die lokale Demo-Datei noch Produktionsdaten.
 Das gezielte Setup-Testkommando lautet `php artisan test --filter=LocalDemoSetupTest`.
 
-Vor einem PR PHP-Formatierung mit `php vendor/bin/pint --dirty` prüfen bzw. anwenden
-und die Assets mit `npm run build` bauen. Issue #1 bleibt bis zur Integration offen;
-ein lokal fertiggestellter Branch ist noch keine Änderung am Live-System.
+## Pull-Request-Prüfungen
+
+`.github/workflows/pull-request.yml` läuft bei neuen, erneut geöffneten und
+aktualisierten Pull Requests (auch aus Forks) unabhängig vom Deployment.
+Drei eigenständige Checks prüfen **PHP tests**, **Pint format** und
+**Frontend build** mit PHP 8.4 und Node 22 (mindestens 22.12).
+Fehlschläge bleiben fehlgeschlagene Checks; die Jobs sind nicht voneinander
+abhängig. Nur ein neuer Lauf desselben PRs bricht einen älteren Prüflauf ab.
+
+Die folgenden Kommandos entsprechen den CI-Schritten. In einer frischen,
+isolierten Arbeitskopie ohne produktive Konfiguration ausführen:
+
+```bash
+composer install --no-interaction --prefer-dist --no-progress
+# Nur bei fehlender lokaler .env; CI kopiert in eine frische Arbeitskopie:
+cp .env.example .env
+php artisan key:generate --no-interaction
+composer test
+php vendor/bin/pint --test
+npm ci --ignore-scripts
+npm run build
+```
+
+Unter PowerShell statt `cp` bei Bedarf `Copy-Item` und statt `npm` `npm.cmd`
+verwenden. Eine bestehende lokale `.env` oder ihren Schlüssel nicht überschreiben.
+Für bereits eingerichtete Arbeitskopien reichen die drei Prüfkommandos
+`composer test`, `php vendor/bin/pint --test` und `npm run build`;
+bei geänderten Lockfiles vorher die entsprechenden Installationskommandos ausführen.
+
+Composer und npm installieren aus `composer.lock` bzw. `package-lock.json`,
+ohne Dependency-Updates. Pint prüft den gesamten PHP-Bestand mit `--test`
+und verändert keine Dateien (kein `--dirty`, das in einem frischen CI-Checkout
+nichts prüfen würde). Formatfehler lokal gezielt mit
+`php vendor/bin/pint pfad/zur/datei.php` beheben und anschließend erneut prüfen.
+
+Die Testkonfiguration aus `phpunit.xml` verwendet SQLite im Arbeitsspeicher
+sowie Array-/Sync-Treiber; Setup-Tests verwenden ausschließlich temporäre
+synthetische Datenbanken. Die CI ruft weder `composer setup` noch ein
+produktives Seeding oder Migrationen außerhalb der Tests auf.
+Sie benötigt keine Secrets, kein Strato-Environment und keinen DB-Server.
+Das GitHub-Token hat nur `contents: read`; Checkout speichert keine Credentials.
+Bei externen Beiträgen kann GitHub vor dem ersten Lauf eine Freigabe verlangen.
+
+`.github/workflows/deploy.yml` bleibt separat: nur Push auf `main` oder
+manuelle Auslösung, niemals ein PR-Ereignis. Der Deployment-Job benötigt
+weiterhin den erfolgreichen `test`-Job und läuft nur auf `main`.
+Die PR-Checks ersetzen dieses Test-Gate nicht und ändern den Branchschutz nicht.
+Ein lokal geprüfter Branch ist noch kein erfolgreicher GitHub-CI-Lauf
+und keine Änderung am Live-System.
