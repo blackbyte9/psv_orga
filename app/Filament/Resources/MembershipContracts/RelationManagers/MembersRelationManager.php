@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\MembershipContracts\RelationManagers;
 
+use App\Filament\Actions\MemberDepartureActions;
 use App\Models\Contact;
+use App\Models\Member;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -10,6 +12,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
@@ -44,9 +47,14 @@ class MembersRelationManager extends RelationManager
                     ->relationship('membershipType', 'name')
                     ->default(fn () => $this->getOwnerRecord()->membership_type_id)
                     ->required(),
-                TextInput::make('member_number')->label('Mitgliedsnummer')->required()->unique(ignoreRecord: true),
-                DatePicker::make('joined_at')->label('Eintritt')->required(),
-                DatePicker::make('left_at')->label('Austritt'),
+                TextInput::make('member_number')->label('Mitgliedsnummer')
+                    ->helperText('Leer lassen: bei Anlage automatisch vergeben, bei Bearbeitung bestehende Nummer behalten.')
+                    ->maxLength(255)->unique(ignoreRecord: true),
+                DatePicker::make('joined_at')->label('Eintritt')->required()
+                    ->maxDate(fn (?Member $record) => $record?->left_at),
+                TextEntry::make('departure')->label('Austritt (über Austrittsaktion verwalten)')
+                    ->state(fn (?Member $record): string => $record?->left_at?->format('d.m.Y') ?? 'Nicht vorgemerkt')
+                    ->visibleOn('edit'),
                 TextInput::make('wlsb_id')->label('WLSB-ID'),
                 Textarea::make('notes')->label('Notizen')->columnSpanFull(),
             ]);
@@ -74,6 +82,7 @@ class MembersRelationManager extends RelationManager
             ])
             ->recordActions([
                 EditAction::make(),
+                ...MemberDepartureActions::make(),
                 DeleteAction::make(),
             ]);
     }

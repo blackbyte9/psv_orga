@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\Contacts\RelationManagers;
 
+use App\Filament\Actions\MemberDepartureActions;
 use App\Filament\Resources\MembershipContracts\MembershipContractResource;
+use App\Models\Member;
 use App\Models\MembershipContract;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
@@ -12,6 +14,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
@@ -49,9 +52,14 @@ class MembershipsRelationManager extends RelationManager
                         DatePicker::make('starts_at')->label('Vertragsbeginn')->required()->default(now()),
                     ]),
                 Select::make('membership_type_id')->label('Mitgliedsart')->relationship('membershipType', 'name')->required(),
-                TextInput::make('member_number')->label('Mitgliedsnummer')->required()->unique(ignoreRecord: true),
-                DatePicker::make('joined_at')->label('Eintritt')->required(),
-                DatePicker::make('left_at')->label('Austritt'),
+                TextInput::make('member_number')->label('Mitgliedsnummer')
+                    ->helperText('Leer lassen: bei Anlage automatisch vergeben, bei Bearbeitung bestehende Nummer behalten.')
+                    ->maxLength(255)->unique(ignoreRecord: true),
+                DatePicker::make('joined_at')->label('Eintritt')->required()
+                    ->maxDate(fn (?Member $record) => $record?->left_at),
+                TextEntry::make('departure')->label('Austritt (über Austrittsaktion verwalten)')
+                    ->state(fn (?Member $record): string => $record?->left_at?->format('d.m.Y') ?? 'Nicht vorgemerkt')
+                    ->visibleOn('edit'),
             ]);
     }
 
@@ -74,6 +82,7 @@ class MembershipsRelationManager extends RelationManager
             ])
             ->recordActions([
                 EditAction::make(),
+                ...MemberDepartureActions::make(),
                 DeleteAction::make(),
                 Action::make('contract')
                     ->label('Zum Vertrag')
