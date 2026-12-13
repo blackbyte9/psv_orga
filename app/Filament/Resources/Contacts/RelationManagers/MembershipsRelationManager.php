@@ -14,6 +14,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
@@ -62,6 +63,8 @@ class MembershipsRelationManager extends RelationManager
                 TextColumn::make('member_number')->label('Nr.'),
                 TextColumn::make('contract.contract_number')->label('Vertrag'),
                 TextColumn::make('contract.holder.full_name')->label('Vertragsinhaber'),
+                IconColumn::make('contract.is_family')->label('Familienvertrag')->boolean(),
+                TextColumn::make('contract.members.contact.full_name')->label('Personen im selben Vertrag')->listWithLineBreaks(),
                 TextColumn::make('membershipType.name')->label('Mitgliedsart'),
                 TextColumn::make('joined_at')->label('Eintritt')->date('d.m.Y'),
                 TextColumn::make('left_at')->label('Austritt')->date('d.m.Y'),
