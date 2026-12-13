@@ -119,6 +119,23 @@ Mitgliedsarten und Benutzerverwaltung bereit. Zum Arbeiten mit automatischer
 Asset-Aktualisierung in einem zweiten Terminal `npm run dev` starten.
 Der lokale Mailer schreibt nur ins Log; keine echten Empfänger konfigurieren.
 
+## Familienkontakte
+
+Am Kontakt zeigt **Kinder** die bereits beim Kind erfassten Elternzuordnungen
+auch bei getrennten Haushalten. Dort kann die Zuordnung wieder gelöst werden;
+neue Zuordnungen werden weiterhin beim Kind unter **Eltern / Erziehungsberechtigte**
+angelegt.
+
+Unter **Partner / Partnerin** lassen sich volljährige Kontakte mit hinterlegtem
+Geburtsdatum beidseitig verknüpfen und von beiden Seiten wieder lösen.
+Persönliche Beziehung, Haushalt und Vertrag bleiben unabhängig; Kontaktdaten
+werden nicht vom Partner übernommen.
+
+Die Mitgliedschaften zeigen die weiteren Personen im selben Vertrag.
+**Verträge als Vertragsinhaber** zeigt Verträge auch ohne eigene Mitgliedschaft.
+Diese Ansichten erzeugen weder persönliche Beziehungen noch Mitgliedschaften
+oder Zahlungsberechtigungen. Die Pflege bleibt durch `manage members` geschützt.
+
 ## Konfiguration
 
 Admins erreichen unter **Konfiguration → Mitgliedsarten & Beiträge** die bestehende
