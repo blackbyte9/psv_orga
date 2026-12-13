@@ -11,6 +11,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class ContactListFiltersTest extends TestCase
@@ -73,7 +74,7 @@ class ContactListFiltersTest extends TestCase
         $unknown = Contact::factory()->create(['birth_date' => null]);
 
         Livewire::test(ListContacts::class)
-            ->filterTable('age', ['years' => 18])
+            ->filterTable('age', ['operator' => '>', 'years' => 18])
             ->assertCanSeeTableRecords([$turnsNineteen])
             ->assertCanNotSeeTableRecords([$nineteenTomorrow, $turnsEighteen, $unknown])
             ->assertTableColumnStateSet('age', 19, $turnsNineteen)
@@ -94,6 +95,73 @@ class ContactListFiltersTest extends TestCase
             ->assertCanNotSeeTableRecords([$baby, $unknown]);
     }
 
+    public function test_less_than_age_filter_excludes_exact_threshold_birthday_and_unknown_birthdays(): void
+    {
+        $underEighteen = Contact::factory()->create(['birth_date' => '2008-12-15']);
+        $turnsEighteen = Contact::factory()->create(['birth_date' => '2008-12-14']);
+        $older = Contact::factory()->create(['birth_date' => '2007-12-14']);
+        $unknown = Contact::factory()->create(['birth_date' => null]);
+        $future = Contact::factory()->create(['birth_date' => '2027-01-01']);
+
+        Livewire::test(ListContacts::class)
+            ->set('tableDeferredFilters.age', ['operator' => '<', 'years' => 18])
+            ->call('applyTableFilters')
+            ->assertHasNoErrors()
+            ->assertCanSeeTableRecords([$underEighteen])
+            ->assertCanNotSeeTableRecords([$turnsEighteen, $older, $unknown, $future])
+            ->filterTable('age', ['operator' => '<', 'years' => 0])
+            ->assertCanNotSeeTableRecords([$underEighteen, $turnsEighteen, $older, $unknown, $future])
+            ->removeTableFilter('age')
+            ->assertHasNoErrors()
+            ->assertCanSeeTableRecords([$underEighteen, $turnsEighteen, $older, $unknown, $future]);
+    }
+
+    #[TestWith(['>=', 18, 'operator'])]
+    #[TestWith(['', 18, 'operator'])]
+    #[TestWith(['<', -1, 'years'])]
+    #[TestWith(['>', '18.5', 'years'])]
+    #[TestWith(['<', 'invalid', 'years'])]
+    #[TestWith(['>', '99999999999999999999', 'years'])]
+    public function test_invalid_age_filter_values_are_rejected_before_applying(string $operator, int|string $years, string $field): void
+    {
+        Livewire::test(ListContacts::class)
+            ->set('tableDeferredFilters.age', ['operator' => $operator, 'years' => $years])
+            ->call('applyTableFilters')
+            ->assertHasErrors(['tableDeferredFilters.age.'.$field]);
+    }
+
+    public function test_email_can_be_hidden_and_shown_using_existing_column_selection(): void
+    {
+        $contact = Contact::factory()->create(['email' => 'synthetic-email-column@example.invalid']);
+        $page = Livewire::test(ListContacts::class)
+            ->assertCanSeeTableRecords([$contact]);
+        $columns = $page->get('tableColumns');
+
+        foreach ($columns as &$column) {
+            if ($column['name'] === 'email') {
+                $column['isToggled'] = false;
+            }
+        }
+        unset($column);
+
+        $page->call('applyTableColumnManager', $columns);
+
+        $this->assertArrayNotHasKey('email', $page->instance()->getTable()->getVisibleColumns());
+        $this->assertArrayHasKey('user.email', $page->instance()->getTable()->getVisibleColumns());
+
+        foreach ($columns as &$column) {
+            if ($column['name'] === 'email') {
+                $column['isToggled'] = true;
+            }
+        }
+        unset($column);
+
+        $page->call('applyTableColumnManager', $columns)
+            ->assertTableColumnStateSet('email', 'synthetic-email-column@example.invalid', $contact);
+
+        $this->assertArrayHasKey('email', $page->instance()->getTable()->getVisibleColumns());
+    }
+
     public function test_leap_day_birthdays_use_the_same_completed_years_for_filter_and_column(): void
     {
         $leapBirthday = Contact::factory()->create(['birth_date' => '2008-02-29']);
@@ -102,17 +170,23 @@ class ContactListFiltersTest extends TestCase
         Livewire::test(ListContacts::class)
             ->assertTableColumnStateSet('age', 18, $leapBirthday)
             ->filterTable('age', ['years' => 18])
-            ->assertCanNotSeeTableRecords([$leapBirthday]);
+            ->assertCanNotSeeTableRecords([$leapBirthday])
+            ->filterTable('age', ['operator' => '<', 'years' => 19])
+            ->assertCanSeeTableRecords([$leapBirthday]);
 
         $this->travelTo(now()->setDate(2027, 3, 1)->startOfDay());
 
         Livewire::test(ListContacts::class)
             ->assertTableColumnStateSet('age', 19, $leapBirthday)
             ->filterTable('age', ['years' => 18])
-            ->assertCanSeeTableRecords([$leapBirthday]);
+            ->assertCanSeeTableRecords([$leapBirthday])
+            ->filterTable('age', ['operator' => '<', 'years' => 19])
+            ->assertCanNotSeeTableRecords([$leapBirthday]);
     }
 
-    public function test_contract_role_and_age_filters_are_grouped_correctly_in_combination(): void
+    #[TestWith(['>'])]
+    #[TestWith(['<'])]
+    public function test_contract_role_and_age_filters_are_grouped_correctly_in_combination(string $operator): void
     {
         $match = Contact::factory()->create(['birth_date' => '1980-01-01']);
         $match->user->syncRoles(['Admin', 'Verwaltung']);
@@ -120,18 +194,18 @@ class ContactListFiltersTest extends TestCase
         $youngHolder = Contact::factory()->create(['birth_date' => '2010-01-01']);
         $youngHolder->user->syncRoles(['Admin']);
         MembershipContract::factory()->create(['holder_id' => $youngHolder->id]);
-        $wrongRole = Contact::factory()->create(['birth_date' => '1980-01-01']);
+        $wrongRole = Contact::factory()->create(['birth_date' => $operator === '>' ? '1980-01-01' : '2010-01-01']);
         MembershipContract::factory()->create(['holder_id' => $wrongRole->id]);
-        $without = Contact::factory()->create(['birth_date' => '1980-01-01']);
+        $without = Contact::factory()->create(['birth_date' => $operator === '>' ? '1980-01-01' : '2010-01-01']);
         $without->user->syncRoles(['Admin']);
         $roleId = $match->user->roles->firstWhere('name', 'Admin')->id;
 
         Livewire::test(ListContacts::class)
-            ->filterTable('age', ['years' => 18])
+            ->filterTable('age', ['operator' => $operator, 'years' => 18])
             ->filterTable('user_roles', [$roleId])
             ->filterTable('has_contract', true)
-            ->assertCanSeeTableRecords([$match])
-            ->assertCanNotSeeTableRecords([$youngHolder, $wrongRole, $without])
+            ->assertCanSeeTableRecords([$operator === '>' ? $match : $youngHolder])
+            ->assertCanNotSeeTableRecords([$operator === '>' ? $youngHolder : $match, $wrongRole, $without])
             ->filterTable('has_contract', false)
             ->assertCanSeeTableRecords([$without])
             ->assertCanNotSeeTableRecords([$match, $youngHolder, $wrongRole]);
