@@ -16,6 +16,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class MembershipTypeResource extends Resource
 {
@@ -23,11 +24,13 @@ class MembershipTypeResource extends Resource
 
     protected static ?string $modelLabel = 'Mitgliedsart';
 
-    protected static ?string $pluralModelLabel = 'Mitgliedsarten & Preise';
+    protected static ?string $pluralModelLabel = 'Mitgliedsarten & Beiträge';
 
     protected static ?string $recordTitleAttribute = 'name';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCurrencyEuro;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Konfiguration';
 
     public static function canAccess(): bool
     {

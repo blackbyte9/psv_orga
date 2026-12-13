@@ -119,6 +119,19 @@ Mitgliedsarten und Benutzerverwaltung bereit. Zum Arbeiten mit automatischer
 Asset-Aktualisierung in einem zweiten Terminal `npm run dev` starten.
 Der lokale Mailer schreibt nur ins Log; keine echten Empfänger konfigurieren.
 
+## Konfiguration
+
+Admins erreichen unter **Konfiguration → Mitgliedsarten & Beiträge** die bestehende
+Mitgliedsartenpflege. Die URL `/admin/membership-types` bleibt unverändert.
+Hier werden die vorhandenen Kategorien, Jahresbeiträge, Umsatzsteuer und
+Aktivierung gepflegt; es gibt keine zweite Datenhaltung oder neue Preisvorgaben.
+Das bestehende Recht `manage prices` ist der Admin-Rolle zugeordnet und schützt
+sowohl den Zugriff als auch die Anlage und Bearbeitung. Verwaltung, Nutzer und
+Gast erhalten keinen Konfigurationszugriff.
+
+Stimmrecht und Elternvertretung sind nicht enthalten. Familienbeiträge werden
+weder automatisch summiert noch aus den Mitgliedsarten abgeleitet.
+
 ## Tests
 
 ```bash
