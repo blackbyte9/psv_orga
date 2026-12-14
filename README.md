@@ -149,6 +149,25 @@ Gast erhalten keinen Konfigurationszugriff.
 Stimmrecht und Elternvertretung sind nicht enthalten. Familienbeiträge werden
 weder automatisch summiert noch aus den Mitgliedsarten abgeleitet.
 
+## Kontaktübersicht
+
+Unter **Kontakte** lassen sich Vertragszuordnung, Benutzerrollen des verknüpften
+Kontos und das Alter in vollendeten Jahren kombinieren. „Mit Vertrag“ bedeutet
+mindestens eine Mitgliedschaft oder einen selbst gehaltenen Vertrag, unabhängig
+von Laufzeit oder Austritt. „Alter größer als 18“ zeigt Kontakte ab dem
+19. Geburtstag. Der auswählbare Vergleich „Alter kleiner als 18“ zeigt nur
+Kontakte vor dem 18. Geburtstag. Ohne Geburtsdatum gibt es in beiden Richtungen
+keine Alterszuordnung. Operator und nichtnegative ganze Jahreszahl werden beim
+Anwenden geprüft; die E-Mail-Spalte lässt sich über die Spaltenauswahl ausblenden.
+
+Die Spaltenauswahl bietet zusätzlich Vertrag vorhanden, Benutzerrollen, Alter,
+frühesten Eintritt sowie Eltern/Kinder vorhanden. Diese Zusatzspalten sind zunächst
+ausgeblendet. Eltern und Kinder beruhen ausschließlich auf ausdrücklichen
+Verknüpfungen, nicht auf gemeinsamem Haushalt. Archivierte Mitgliedschaften,
+Verträge und verknüpfte Kontakte werden entsprechend ihren bestehenden
+Soft-Delete-Scopes berücksichtigt; der vorhandene Kontakt-Papierkorbfilter bleibt
+unverändert. Die Einsicht bleibt auf die berechtigte Mitgliederverwaltung begrenzt.
+
 ## Tests
 
 ```bash
